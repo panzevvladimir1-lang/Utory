@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    background: linear-gradient(145deg, #16171b 0%, #0d0e11 100%);
+    color: #fff;
+    padding: 14px 16px;
+    border-radius: 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .left {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 55%;
+    padding-right: 8px;
+  }
+  .top-info {
+    font-size: 11px;
+    font-weight: 700;
+    color: #9ba1a6;
+    text-transform: uppercase;
+  }
+  .top-info span { color: #ff453a; }
+  .current-lesson {
+    font-size: 21px;
+    font-weight: 800;
+    margin: 4px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bottom-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .circle {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 3.5px solid #ff453a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .next-info { font-size: 10.5px; color: #9ba1a6; }
+  .next-lesson {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #fff;
+    margin-top: 2px;
+    line-height: 1.2;
+  }
+  .next-lesson span { color: #ff453a; }
+
+  .right {
+    width: 45%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-left: 1px solid rgba(255,255,255,0.08);
+    padding-left: 10px;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .list-item {
+    color: #7d8287;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .list-item.active {
+    color: #ff453a;
+    font-weight: 700;
+  }
+  .list-item.done {
+    text-decoration: line-through;
+    opacity: 0.5;
+  }
+</style>
+</head>
+<body>
+
+<div class="left">
+  <div>
+    <div class="top-info" id="headerInfo">Загрузка...</div>
+    <div class="current-lesson" id="currentTitle">—</div>
+  </div>
+  <div class="bottom-box">
+    <div class="circle" id="timerCircle">--</div>
+    <div>
+      <div class="next-info" id="nextLabel">Далее:</div>
+      <div class="next-lesson" id="nextTitle">—</div>
+    </div>
+  </div>
+</div>
+
+<div class="right" id="scheduleList"></div>
+
+<script>
+// 1. ВРЕМЯ ЗВОНКОВ (старт в 09:00, уроки по 40 мин, перемены: 20, 20, 10, 20, 20, 10)
+const bells = [
+  { start: "09:00", end: "09:40" }, // 1 урок
+  { start: "10:00", end: "10:40" }, // 2 урок
+  { start: "11:00", end: "11:40" }, // 3 урок
+  { start: "11:50", end: "12:30" }, // 4 урок
+  { start: "12:50", end: "13:30" }, // 5 урок
+  { start: "13:50", end: "14:30" }, // 6 урок
+  { start: "14:40", end: "15:20" }  // 7 урок
+];
+
+// 2. РАСПИСАНИЕ 8В (у английского языка кабинет убран)
+const schedule = {
+  1: [ // Понедельник
+    { name: "Алгебра", cab: "305" },
+    { name: "Музыка", cab: "111" },
+    { name: "Физика", cab: "309" },
+    { name: "История", cab: "305" },
+    { name: "Ин. язык", cab: "" },
+    { name: "Физ-ра", cab: "зал" }
+  ],
+  2: [ // Вторник
+    { name: "Биология", cab: "307" },
+    { name: "Химия", cab: "104" },
+    { name: "Лит-ра", cab: "409" },
+    { name: "Ин. язык", cab: "" },
+    { name: "Геометрия", cab: "305" },
+    { name: "История", cab: "303" }
+  ],
+  3: [ // Среда
+    { name: "География", cab: "301" },
+    { name: "Лит-ра", cab: "409" },
+    { name: "Ин. язык", cab: "" },
+    { name: "Ин. язык", cab: "" },
+    { name: "Рус. язык", cab: "409" },
+    { name: "Рус. язык", cab: "409" }
+  ],
+  4: [ // Четверг
+    { name: "География", cab: "301" },
+    { name: "Ин. язык", cab: "" },
+    { name: "Химия", cab: "104" },
+    { name: "Геометрия", cab: "305" },
+    { name: "Геометрия", cab: "305" },
+    { name: "Риторика", cab: "409" },
+    { name: "Физ-ра", cab: "зал" }
+  ],
+  5: [ // Пятница
+    { name: "Рус. язык", cab: "409" },
+    { name: "Алгебра", cab: "305" },
+    { name: "Алгебра", cab: "305" },
+    { name: "История", cab: "303" },
+    { name: "Вер. и стат.", cab: "305" },
+    { name: "Информатика", cab: "311/411" },
+    { name: "Труд", cab: "311" }
+  ],
+  6: [ // Суббота
+    { name: "Биология", cab: "307" },
+    { name: "Фин. грам.", cab: "303" },
+    { name: "ОБЗР", cab: "306" },
+    { name: "Физика", cab: "410" }
+  ]
+};
+
+function toMinutes(timeStr) {
+  const [h, m] = timeStr.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function formatLessonWithCab(lesson) {
+  if (!lesson.cab) return lesson.name;
+  const cabText = lesson.cab === "зал" ? "зал" : `каб. ${lesson.cab}`;
+  return `${lesson.name} <span>(${cabText})</span>`;
+}
+
+function updateWidget() {
+  const now = new Date();
+  const day = now.getDay(); // 0 - Вс, 1 - Пн ... 6 - Сб
+  const curMin = now.getHours() * 60 + now.getMinutes();
+
+  const headerInfo = document.getElementById('headerInfo');
+  const currentTitle = document.getElementById('currentTitle');
+  const timerCircle = document.getElementById('timerCircle');
+  const nextLabel = document.getElementById('nextLabel');
+  const nextTitle = document.getElementById('nextTitle');
+  const scheduleList = document.getElementById('scheduleList');
+
+  const todayLessons = schedule[day];
+
+  if (!todayLessons || todayLessons.length === 0) {
+    headerInfo.innerHTML = "ВЫХОДНОЙ";
+    currentTitle.textContent = "Уроков нет";
+    timerCircle.textContent = "🎉";
+    nextLabel.textContent = "Статус:";
+    nextTitle.textContent = "Отдых до понедельника";
+    scheduleList.innerHTML = "<div class='list-item'>Сегодня отдыхаем</div>";
+    return;
+  }
+
+  let activeIndex = -1;
+  let status = "after";
+  let minsLeft = 0;
+
+  for (let i = 0; i < todayLessons.length; i++) {
+    const start = toMinutes(bells[i].start);
+    const end = toMinutes(bells[i].end);
+
+    if (curMin < start) {
+      status = (i === 0) ? "before" : "break";
+      activeIndex = i;
+      minsLeft = start - curMin;
+      break;
+    } else if (curMin >= start && curMin < end) {
+      status = "lesson";
+      activeIndex = i;
+      minsLeft = end - curMin;
+      break;
+    }
+  }
+
+  // Список уроков справа
+  scheduleList.innerHTML = todayLessons.map((l, idx) => {
+    let cls = "list-item";
+    if (status === "after" || idx < activeIndex) cls += " done";
+    else if (idx === activeIndex && status === "lesson") cls += " active";
+    const cabPart = l.cab ? ` (${l.cab})` : "";
+    return `<div class="${cls}">${idx + 1}. ${l.name}${cabPart}</div>`;
+  }).join('');
+
+  // Левая карточка
+  if (status === "lesson") {
+    const cur = todayLessons[activeIndex];
+    const cabHeader = cur.cab ? (cur.cab === "зал" ? "ЗАЛ • " : `КАБ. ${cur.cab} • `) : "";
+    headerInfo.innerHTML = `${cabHeader}<span>УРОК ${activeIndex + 1}/${todayLessons.length}</span>`;
+    currentTitle.textContent = cur.name;
+    timerCircle.textContent = minsLeft;
+    nextLabel.textContent = "До звонка (мин) • Идти на:";
+    const next = todayLessons[activeIndex + 1];
+    nextTitle.innerHTML = next ? formatLessonWithCab(next) : "Домой!";
+  } else if (status === "break" || status === "before") {
+    const next = todayLessons[activeIndex];
+    headerInfo.innerHTML = status === "before"
+      ? `УРОКОВ СЕГОДНЯ: <span>${todayLessons.length}</span>`
+      : `<span>ПЕРЕМЕНА</span> • ДАЛЕЕ ${activeIndex + 1}/${todayLessons.length}`;
+    currentTitle.textContent = status === "before" ? "Скоро 1 урок" : "Перемена";
+    timerCircle.textContent = minsLeft;
+    nextLabel.textContent = "До звонка (мин) • Идти на:";
+    nextTitle.innerHTML = formatLessonWithCab(next);
+  } else {
+    headerInfo.innerHTML = `УРОКОВ БЫЛО: <span>${todayLessons.length}</span>`;
+    currentTitle.textContent = "Уроки окончены";
+    timerCircle.textContent = "✓";
+    nextLabel.textContent = "Статус:";
+    nextTitle.textContent = "Можно идти домой";
+  }
+}
+
+updateWidget();
+setInterval(updateWidget, 15000);
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    background: linear-gradient(145deg, #16171b 0%, #0d0e11 100%);
+    color: #fff;
+    padding: 14px 16px;
+    border-radius: 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .left {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 55%;
+    padding-right: 8px;
+  }
+  .top-info {
+    font-size: 11px;
+    font-weight: 700;
+    color: #9ba1a6;
+    text-transform: uppercase;
+  }
+  .top-info span { color: #ff453a; }
+  .current-lesson {
+    font-size: 21px;
+    font-weight: 800;
+    margin: 4px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bottom-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .circle {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 3.5px solid #ff453a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .next-info { font-size: 10.5px; color: #9ba1a6; }
+  .next-lesson {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #fff;
+    margin-top: 2px;
+    line-height: 1.2;
+  }
+  .next-lesson span { color: #ff453a; }
+
+  .right {
+    width: 45%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-left: 1px solid rgba(255,255,255,0.08);
+    padding-left: 10px;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .list-item {
+    color: #7d8287;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .list-item.active {
+    color: #ff453a;
+    font-weight: 700;
+  }
+  .list-item.done {
+    text-decoration: line-through;
+    opacity: 0.5;
+  }
+</style>
+</head>
+<body>
+
+<div class="left">
+  <div>
+    <div class="top-info" id="headerInfo">Загрузка...</div>
+    <div class="current-lesson" id="currentTitle">—</div>
+  </div>
+  <div class="bottom-box">
+    <div class="circle" id="timerCircle">--</div>
+    <div>
+      <div class="next-info" id="nextLabel">Далее:</div>
+      <div class="next-lesson" id="nextTitle">—</div>
+    </div>
+  </div>
+</div>
+
+<div class="right" id="scheduleList"></div>
+
+<script>
+// 1. ВРЕМЯ ЗВОНКОВ (старт в 09:00, уроки по 40 мин, перемены: 20, 20, 10, 20, 20, 10)
+const bells = [
+  { start: "09:00", end: "09:40" }, // 1 урок
+  { start: "10:00", end: "10:40" }, // 2 урок
+  { start: "11:00", end: "11:40" }, // 3 урок
+  { start: "11:50", end: "12:30" }, // 4 урок
+  { start: "12:50", end: "13:30" }, // 5 урок
+  { start: "13:50", end: "14:30" }, // 6 урок
+  { start: "14:40", end: "15:20" }  // 7 урок
+];
+
+// 2. РАСПИСАНИЕ 8В (у английского языка кабинет убран)
+const schedule = {
+  1: [ // Понедельник
+    { name: "Алгебра", cab: "305" },
+    { name: "Музыка", cab: "111" },
+    { name: "Физика", cab: "309" },
+    { name: "История", cab: "305" },
+    { name: "Ин. язык", cab: "" },
+    { name: "Физ-ра", cab: "зал" }
+  ],
+  2: [ // Вторник
+    { name: "Биология", cab: "307" },
+    { name: "Химия", cab: "104" },
+    { name: "Лит-ра", cab: "409" },
+    { name: "Ин. язык", cab: "" },
+    { name: "Геометрия", cab: "305" },
+    { name: "История", cab: "303" }
+  ],
+  3: [ // Среда
+    { name: "География", cab: "301" },
+    { name: "Лит-ра", cab: "409" },
+    { name: "Ин. язык", cab: "" },
+    { name: "Ин. язык", cab: "" },
+    { name: "Рус. язык", cab: "409" },
+    { name: "Рус. язык", cab: "409" }
+  ],
+  4: [ // Четверг
+    { name: "География", cab: "301" },
+    { name: "Ин. язык", cab: "" },
+    { name: "Химия", cab: "104" },
+    { name: "Геометрия", cab: "305" },
+    { name: "Геометрия", cab: "305" },
+    { name: "Риторика", cab: "409" },
+    { name: "Физ-ра", cab: "зал" }
+  ],
+  5: [ // Пятница
+    { name: "Рус. язык", cab: "409" },
+    { name: "Алгебра", cab: "305" },
+    { name: "Алгебра", cab: "305" },
+    { name: "История", cab: "303" },
+    { name: "Вер. и стат.", cab: "305" },
+    { name: "Информатика", cab: "311/411" },
+    { name: "Труд", cab: "311" }
+  ],
+  6: [ // Суббота
+    { name: "Биология", cab: "307" },
+    { name: "Фин. грам.", cab: "303" },
+    { name: "ОБЗР", cab: "306" },
+    { name: "Физика", cab: "410" }
+  ]
+};
+
+function toMinutes(timeStr) {
+  const [h, m] = timeStr.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function formatLessonWithCab(lesson) {
+  if (!lesson.cab) return lesson.name;
+  const cabText = lesson.cab === "зал" ? "зал" : `каб. ${lesson.cab}`;
+  return `${lesson.name} <span>(${cabText})</span>`;
+}
+
+function updateWidget() {
+  const now = new Date();
+  const day = now.getDay(); // 0 - Вс, 1 - Пн ... 6 - Сб
+  const curMin = now.getHours() * 60 + now.getMinutes();
+
+  const headerInfo = document.getElementById('headerInfo');
+  const currentTitle = document.getElementById('currentTitle');
+  const timerCircle = document.getElementById('timerCircle');
+  const nextLabel = document.getElementById('nextLabel');
+  const nextTitle = document.getElementById('nextTitle');
+  const scheduleList = document.getElementById('scheduleList');
+
+  const todayLessons = schedule[day];
+
+  if (!todayLessons || todayLessons.length === 0) {
+    headerInfo.innerHTML = "ВЫХОДНОЙ";
+    currentTitle.textContent = "Уроков нет";
+    timerCircle.textContent = "🎉";
+    nextLabel.textContent = "Статус:";
+    nextTitle.textContent = "Отдых до понедельника";
+    scheduleList.innerHTML = "<div class='list-item'>Сегодня отдыхаем</div>";
+    return;
+  }
+
+  let activeIndex = -1;
+  let status = "after";
+  let minsLeft = 0;
+
+  for (let i = 0; i < todayLessons.length; i++) {
+    const start = toMinutes(bells[i].start);
+    const end = toMinutes(bells[i].end);
+
+    if (curMin < start) {
+      status = (i === 0) ? "before" : "break";
+      activeIndex = i;
+      minsLeft = start - curMin;
+      break;
+    } else if (curMin >= start && curMin < end) {
+      status = "lesson";
+      activeIndex = i;
+      minsLeft = end - curMin;
+      break;
+    }
+  }
+
+  // Список уроков справа
+  scheduleList.innerHTML = todayLessons.map((l, idx) => {
+    let cls = "list-item";
+    if (status === "after" || idx < activeIndex) cls += " done";
+    else if (idx === activeIndex && status === "lesson") cls += " active";
+    const cabPart = l.cab ? ` (${l.cab})` : "";
+    return `<div class="${cls}">${idx + 1}. ${l.name}${cabPart}</div>`;
+  }).join('');
+
+  // Левая карточка
+  if (status === "lesson") {
+    const cur = todayLessons[activeIndex];
+    const cabHeader = cur.cab ? (cur.cab === "зал" ? "ЗАЛ • " : `КАБ. ${cur.cab} • `) : "";
+    headerInfo.innerHTML = `${cabHeader}<span>УРОК ${activeIndex + 1}/${todayLessons.length}</span>`;
+    currentTitle.textContent = cur.name;
+    timerCircle.textContent = minsLeft;
+    nextLabel.textContent = "До звонка (мин) • Идти на:";
+    const next = todayLessons[activeIndex + 1];
+    nextTitle.innerHTML = next ? formatLessonWithCab(next) : "Домой!";
+  } else if (status === "break" || status === "before") {
+    const next = todayLessons[activeIndex];
+    headerInfo.innerHTML = status === "before"
+      ? `УРОКОВ СЕГОДНЯ: <span>${todayLessons.length}</span>`
+      : `<span>ПЕРЕМЕНА</span> • ДАЛЕЕ ${activeIndex + 1}/${todayLessons.length}`;
+    currentTitle.textContent = status === "before" ? "Скоро 1 урок" : "Перемена";
+    timerCircle.textContent = minsLeft;
+    nextLabel.textContent = "До звонка (мин) • Идти на:";
+    nextTitle.innerHTML = formatLessonWithCab(next);
+  } else {
+    headerInfo.innerHTML = `УРОКОВ БЫЛО: <span>${todayLessons.length}</span>`;
+    currentTitle.textContent = "Уроки окончены";
+    timerCircle.textContent = "✓";
+    nextLabel.textContent = "Статус:";
+    nextTitle.textContent = "Можно идти домой";
+  }
+}
+
+updateWidget();
+setInterval(updateWidget, 15000);
+</script>
+</body>
+</html>
